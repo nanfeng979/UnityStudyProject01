@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "itemId": "potion",
+      "displayName": "生命药水",
+      "iconAddress": "Inventory/Icons/potion",
+      "maxStack": 99
+    },
+    {
+      "itemId": "sword",
+      "displayName": "长剑",
+      "iconAddress": "Inventory/Icons/sword",
+      "maxStack": 1
+    }
+  ]
+}
