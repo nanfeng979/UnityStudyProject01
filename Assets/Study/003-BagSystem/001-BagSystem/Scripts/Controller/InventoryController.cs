@@ -135,7 +135,7 @@ namespace Game.Inventory.Controller
                 _snapshot.items.RemoveRange(capacity, overflow);
             }
 
-            // 数量与叠堆校验
+            // 数量与叠堆校验（跳过空位）
             for (int i = 0; i < _snapshot.items.Count; i++)
             {
                 var bi = _snapshot.items[i];
@@ -151,7 +151,7 @@ namespace Game.Inventory.Controller
                         bi.quantity = maxStack;
                     }
                 }
-                else
+                else if (!string.IsNullOrEmpty(bi.itemId))
                 {
                     Debug.LogWarning($"InventoryController: unknown itemId '{bi.itemId}', will render placeholder.");
                 }
@@ -170,9 +170,9 @@ namespace Game.Inventory.Controller
             for (int i = 0; i < capacity; i++)
             {
                 var slot = _slots[i];
-                if (i < _snapshot.items.Count)
+                BagItem bi = (i < _snapshot.items.Count) ? _snapshot.items[i] : null;
+                if (bi != null)
                 {
-                    var bi = _snapshot.items[i];
                     var iconHandle = await LoadIconHandleAsync(bi.itemId);
                     ApplySlot(slot, iconHandle, bi.quantity);
                 }
@@ -209,6 +209,7 @@ namespace Game.Inventory.Controller
             for (int i = 0; i < capacity; i++)
             {
                 var slot = Instantiate(view.slotPrefab, view.slotsRoot);
+                slot.Bind(i, this);
                 _slots.Add(slot);
             }
         }
@@ -435,6 +436,44 @@ namespace Game.Inventory.Controller
         public void ClearAllItems()
         {
             _snapshot.items?.Clear();
+        }
+
+        /// <summary>
+        /// 指定索引是否有条目（边界与空引用检测）。
+        /// </summary>
+        public bool HasItemAt(int index)
+        {
+            if (_snapshot.items == null) return false;
+            if (index < 0 || index >= _snapshot.items.Count) return false;
+            return _snapshot.items[index] != null;
+        }
+
+        /// <summary>
+        /// 交换两个索引的条目（支持空位与越界保护）。
+        /// 成功后刷新视图。
+        /// </summary>
+        public void TrySwapSlots(int indexA, int indexB)
+        {
+            if (_snapshot.items == null) return;
+            if (indexA == indexB) return;
+            int capacity = Math.Max(1, _snapshot.grid.rows) * Math.Max(1, _snapshot.grid.columns);
+            if (indexA < 0 || indexA >= capacity || indexB < 0 || indexB >= capacity)
+            {
+                Debug.LogWarning($"InventoryController: swap out of capacity range A={indexA}, B={indexB}, capacity={capacity}");
+                return;
+            }
+
+            // 确保列表长度与容量一致（不足的填充空位，避免越界）
+            while (_snapshot.items.Count < capacity)
+            {
+                _snapshot.items.Add(null);
+            }
+
+            var tmp = _snapshot.items[indexA];
+            _snapshot.items[indexA] = _snapshot.items[indexB];
+            _snapshot.items[indexB] = tmp;
+
+            RefreshView();
         }
         #endregion
     }
