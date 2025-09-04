@@ -8,13 +8,14 @@ namespace Game.Inventory.View
     /// </summary>
     public class InventoryView : MonoBehaviour
     {
-        [Header("Grid")]
-        public GridLayoutGroup gridLayout;
-
         [Header("Prefabs")]
         public InventorySlotView slotPrefab;
 
         [Header("Container")]
         public RectTransform slotsRoot;
+
+        [Header("Per-Slot Background Grid")]
+        public RectTransform backgroundRoot;           // 背景格子父节点（在层级上位于 slotsRoot 之前）
+        public GameObject backgroundPrefab;            // 背景格子预制（仅视觉）
     }
 }

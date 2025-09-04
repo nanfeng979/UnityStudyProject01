@@ -4,12 +4,11 @@ using UnityEngine.UI;
 namespace Game.Inventory.View
 {
     /// <summary>
-    /// 单个格子显示：背景、图标、数量文本。
+    /// 单个格子显示：图标与数量文本。背景由 InventoryView 统一渲染。
     /// </summary>
     public class InventorySlotView : MonoBehaviour
     {
         [Header("Visuals")]
-        public Image background;
         public Image icon;
         public Text countText; // 首版使用 Text，后续可替换 TextMeshProUGUI
 
