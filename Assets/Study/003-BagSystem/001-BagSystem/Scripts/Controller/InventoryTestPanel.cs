@@ -69,6 +69,11 @@ namespace Game.Inventory.Controller
             controller.SetGridSize(setRows, setColumns);
             controller.RefreshView();
         }
+
+        public void Btn_SaveSnapshotToJson()
+        {
+            controller?.SaveSnapshotToJson();
+        }
         #endregion
     }
 }

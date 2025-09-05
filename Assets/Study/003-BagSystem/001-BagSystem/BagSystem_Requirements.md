@@ -45,13 +45,13 @@
 }
 ```
 
-- bag.json（示例）
+- bag.json（示例：按 index 明确放置位置）
 ```json
 {
   "grid": { "rows": 4, "columns": 5 },
   "items": [
-    { "itemId": "potion_small", "quantity": 12 },
-    { "itemId": "sword_iron", "quantity": 1 }
+    { "index": 0, "itemId": "potion_small", "quantity": 12 },
+    { "index": 7, "itemId": "sword_iron", "quantity": 1 }
   ]
 }
 ```
@@ -79,7 +79,7 @@
 
 数据流：
 - 初始化：Controller 读取 JSON → 组装 Model → Addressables 取图 → 渲染 View。
-- 更新：未来若 bag.json 或运行时数据变动，由 Controller 触发 View 局部刷新。
+- 更新：运行时交换/移动仅更新内存快照；关闭背包时才写回 JSON（持久化）。
 
 ## 视觉与样式（LoL 风格参考）
 - 调色建议：

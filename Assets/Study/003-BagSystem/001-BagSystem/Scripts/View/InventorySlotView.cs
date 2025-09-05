@@ -20,6 +20,7 @@ namespace Game.Inventory.View
         public InventoryController controller;        // 控制器引用
 
         private CanvasGroup _canvasGroup;             // 拖拽时禁用射线阻挡
+        private Image _raycastCatcher;                // 透明射线接收器（保证空格可接收 OnDrop）
 
         public void SetCount(int quantity)
         {
@@ -43,6 +44,15 @@ namespace Game.Inventory.View
             {
                 _canvasGroup = gameObject.AddComponent<CanvasGroup>();
             }
+
+            // 保证空格也能接收 OnDrop：在本节点挂一个透明 Image 作为射线接收器
+            _raycastCatcher = GetComponent<Image>();
+            if (_raycastCatcher == null)
+            {
+                _raycastCatcher = gameObject.AddComponent<Image>();
+            }
+            _raycastCatcher.color = new Color(0, 0, 0, 0); // 完全透明
+            _raycastCatcher.raycastTarget = true;
         }
 
         public void OnBeginDrag(PointerEventData eventData)

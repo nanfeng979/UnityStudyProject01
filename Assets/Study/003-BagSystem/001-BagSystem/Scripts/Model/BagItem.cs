@@ -8,6 +8,7 @@ namespace Game.Inventory.Model
     [Serializable]
     public class BagItem
     {
+        public int index;       // 槽位索引（行优先），与 JSON 对齐
         public string itemId;
         public int quantity;
     }

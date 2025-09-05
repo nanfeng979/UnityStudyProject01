@@ -17,3 +17,6 @@
     - 为占位图与示例图标设置 Addressables Key（如：Inventory/Placeholders/unknown、Inventory/Icons/*）
     - 在测试场景中挂载 InventoryController、InventoryView 与 InventoryTestPanel，连线引用，给按钮绑定测试方法
     - 验收：运行时能看到 4x5 网格、图标与数量，日志符合预期
+  - 交互与数据：
+    - `BagItem` 新增 index 字段；加载后按 index 布局，内部列表固定容量长度（空位为 null）
+    - 允许拖拽到空格；交换后仅更新内存；新增 `SaveSnapshotToJson()`，测试面板新增 Btn_SaveSnapshotToJson（模拟关闭背包时写回 JSON）

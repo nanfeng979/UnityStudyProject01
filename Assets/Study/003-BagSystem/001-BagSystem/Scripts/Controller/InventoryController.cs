@@ -99,6 +99,8 @@ namespace Game.Inventory.Controller
                 {
                     _snapshot = new InventorySnapshot();
                 }
+                // 读取后按 index 归位
+                NormalizeItemsByIndex();
             }
             catch (Exception ex)
             {
@@ -128,18 +130,17 @@ namespace Game.Inventory.Controller
                 _snapshot.items = new List<BagItem>();
             }
 
-            if (_snapshot.items.Count > capacity)
-            {
-                int overflow = _snapshot.items.Count - capacity;
-                Debug.LogWarning($"InventoryController: items exceed capacity, truncating overflow={overflow}");
-                _snapshot.items.RemoveRange(capacity, overflow);
-            }
+            // 固定长度：用 null 填充到容量长度，便于按 index 操作
+            while (_snapshot.items.Count < capacity) _snapshot.items.Add(null);
+            if (_snapshot.items.Count > capacity) _snapshot.items.RemoveRange(capacity, _snapshot.items.Count - capacity);
 
             // 数量与叠堆校验（跳过空位）
             for (int i = 0; i < _snapshot.items.Count; i++)
             {
                 var bi = _snapshot.items[i];
                 if (bi == null) continue;
+                // 确保索引与位置一致
+                bi.index = i;
                 if (bi.quantity < 1) bi.quantity = 1;
 
                 if (_itemDatabase.TryGet(bi.itemId, out var data))
@@ -156,6 +157,35 @@ namespace Game.Inventory.Controller
                     Debug.LogWarning($"InventoryController: unknown itemId '{bi.itemId}', will render placeholder.");
                 }
             }
+        }
+
+        /// <summary>
+        /// 将 items 列表重排为以 index 为主的固定长度布局；越界的丢弃并告警。
+        /// </summary>
+        private void NormalizeItemsByIndex()
+        {
+            if (_snapshot.items == null) return;
+            int capacity = Math.Max(1, _snapshot.grid?.rows ?? 1) * Math.Max(1, _snapshot.grid?.columns ?? 1);
+            var arranged = new List<BagItem>(capacity);
+            for (int i = 0; i < capacity; i++) arranged.Add(null);
+
+            foreach (var bi in _snapshot.items)
+            {
+                if (bi == null) continue;
+                if (bi.index < 0 || bi.index >= capacity)
+                {
+                    Debug.LogWarning($"NormalizeItemsByIndex: item '{bi.itemId}' index {bi.index} out of capacity {capacity}, dropped.");
+                    continue;
+                }
+                if (arranged[bi.index] != null)
+                {
+                    Debug.LogWarning($"NormalizeItemsByIndex: duplicate index {bi.index}, keeping first and dropping later item '{bi.itemId}'.");
+                    continue;
+                }
+                arranged[bi.index] = bi;
+            }
+
+            _snapshot.items = arranged;
         }
 
         private async Task RenderAsync()
@@ -231,6 +261,9 @@ namespace Game.Inventory.Controller
             for (int i = 0; i < capacity; i++)
             {
                 var bg = Instantiate(view.backgroundPrefab, view.backgroundRoot);
+                // 禁用背景的射线阻挡，避免拦截 OnDrop
+                var img = bg.GetComponent<UnityEngine.UI.Image>();
+                if (img != null) img.raycastTarget = false;
                 _bgSlots.Add(bg);
             }
         }
@@ -472,8 +505,43 @@ namespace Game.Inventory.Controller
             var tmp = _snapshot.items[indexA];
             _snapshot.items[indexA] = _snapshot.items[indexB];
             _snapshot.items[indexB] = tmp;
+            // 同步索引
+            if (_snapshot.items[indexA] != null) _snapshot.items[indexA].index = indexA;
+            if (_snapshot.items[indexB] != null) _snapshot.items[indexB].index = indexB;
 
             RefreshView();
+        }
+
+        /// <summary>
+        /// 模拟“关闭背包”：把当前快照写回 StreamingAssets 的 bag.json（覆盖）。
+        /// </summary>
+        public void SaveSnapshotToJson()
+        {
+            try
+            {
+                // 写出时仅输出非空项（更紧凑）
+                var export = new InventorySnapshot
+                {
+                    grid = _snapshot.grid,
+                    items = new List<BagItem>()
+                };
+                for (int i = 0; i < _snapshot.items.Count; i++)
+                {
+                    var bi = _snapshot.items[i];
+                    if (bi == null) continue;
+                    bi.index = i; // 确保 index 一致
+                    export.items.Add(bi);
+                }
+
+                var json = JsonUtility.ToJson(export, true);
+                var path = Path.Combine(Application.streamingAssetsPath, bagJsonPath);
+                File.WriteAllText(path, json);
+                Debug.Log($"InventoryController: snapshot saved to {path}");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"SaveSnapshotToJson error: {ex}");
+            }
         }
         #endregion
     }
