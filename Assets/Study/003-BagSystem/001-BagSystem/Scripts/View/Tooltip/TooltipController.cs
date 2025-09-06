@@ -17,7 +17,7 @@ namespace Game.Bag.View
 
         [Header("设置")]
         [Tooltip("显示延迟（秒）")] public float showDelay = 0.15f;
-        [Tooltip("鼠标偏移")] public Vector2 pointerOffset = new Vector2(12, -12);
+        [Tooltip("鼠标偏移")] public Vector2 pointerOffset = new Vector2(50, 50);
         [Tooltip("文本颜色（统一单色）")] public Color nameColor = Color.white;
 
         private Coroutine _showRoutine;
@@ -94,48 +94,14 @@ namespace Game.Bag.View
 
         private void FollowMouse()
         {
-            if (boundaryRect == null)
+            if (tooltipView == null)
             {
-                // 仅按屏幕边缘 Clamp
-                Vector2 screenPos = Input.mousePosition;
-                Vector2 clamped = ClampToScreen(screenPos + pointerOffset);
-                transform.position = clamped;
                 return;
             }
-
-            Vector2 target = (Vector2)Input.mousePosition + pointerOffset;
-            target = ClampToScreen(target);
-
-            // 将屏幕点转换到边界 RectTransform 的本地空间
-            RectTransform canvasRect = GetComponentInParent<Canvas>()?.rootCanvas?.transform as RectTransform;
-            if (canvasRect == null)
-            {
-                transform.position = target;
-                return;
-            }
-
-            Vector2 localPoint;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(boundaryRect, target, null, out localPoint);
-            // Clamp 在边界内
-            Rect rect = boundaryRect.rect;
-            localPoint.x = Mathf.Clamp(localPoint.x, rect.xMin, rect.xMax);
-            localPoint.y = Mathf.Clamp(localPoint.y, rect.yMin, rect.yMax);
-            // 动态 pivot 翻转（基于屏幕位置判断）
-            Vector2 screen = target;
-            bool rightOverflow = screen.x > Screen.width - 200f;
-            bool topOverflow = screen.y > Screen.height - 120f;
-            Vector2 pivot = new Vector2(rightOverflow ? 1f : 0f, topOverflow ? 1f : 0f);
-            (transform as RectTransform).pivot = pivot;
-            Vector2 world;
-            world = boundaryRect.TransformPoint(localPoint);
-            transform.position = world;
-        }
-
-        private Vector2 ClampToScreen(Vector2 pos)
-        {
-            float x = Mathf.Clamp(pos.x, 0f, Screen.width);
-            float y = Mathf.Clamp(pos.y, 0f, Screen.height);
-            return new Vector2(x, y);
+            
+            // 将鼠标坐标转换成Canvas的本地坐标
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(boundaryRect, Input.mousePosition + (Vector3)pointerOffset, null, out Vector2 localPoint);
+            tooltipView.SetPosition(localPoint);
         }
 
         private void HideImmediate()
