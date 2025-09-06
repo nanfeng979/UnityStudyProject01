@@ -13,21 +13,23 @@ namespace Game.Bag.View
     {
         [Header("Visuals")]
         public Image icon;
-        public Text countText; // 首版使用 Text，后续可替换 TextMeshProUGUI
+        public Text countText;
 
         [Header("Runtime Bindings")]
-        public int slotIndex;                         // 该格子在网格中的序号（行优先）
-        public BagController controller;        // 控制器引用
+        public int slotIndex;                           // 该格子在网格中的序号（行优先）
+        public BagController controller;                // 控制器引用
 
-        private CanvasGroup _canvasGroup;             // 拖拽时禁用射线阻挡
-        private Image _raycastCatcher;                // 透明射线接收器（保证空格可接收 OnDrop）
+        private CanvasGroup _canvasGroup;               // 拖拽时禁用射线阻挡
+        private Image _raycastCatcher;                  // 透明射线接收器（保证空格可接收 OnDrop）
 
         public void SetCount(int quantity)
         {
-            if (countText != null)
+            if (countText == null)
             {
-                countText.text = quantity > 1 ? quantity.ToString() : string.Empty;
+                return;
             }
+
+            countText.text = quantity > 1 ? quantity.ToString() : string.Empty;
         }
 
         public void Bind(int index, BagController ctrl)

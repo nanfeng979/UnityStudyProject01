@@ -11,6 +11,12 @@
       "displayName": "长剑",
       "iconAddress": "Inventory/Icons/sword",
       "maxStack": 1
+    },
+    {
+      "itemId": "controlGuards",
+      "displayName": "控制守卫",
+      "iconAddress": "Inventory/Icons/controlGuards",
+      "maxStack": 99
     }
   ]
 }

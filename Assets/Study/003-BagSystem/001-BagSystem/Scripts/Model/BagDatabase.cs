@@ -24,5 +24,9 @@ namespace Game.Bag.Model
 
         public GridSize grid = new GridSize();
         public List<BagItem> items = new List<BagItem>();
+
+        #region Properties
+        public int Capacity => grid.rows * grid.columns;
+        #endregion
     }
 }
