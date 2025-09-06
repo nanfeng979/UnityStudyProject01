@@ -26,7 +26,7 @@ namespace Game.Bag.Controller
         public string placeholderIconAddress = "Bag/Placeholders/unknown";
 
         private ItemDatabase _itemDatabase = new ItemDatabase();
-        private BagData _bgData = new BagData();
+        private BagDatabase _bagDataBase = new BagDatabase();
         private readonly List<BagSlotView> _slots = new List<BagSlotView>();
         private readonly List<GameObject> _bgSlots = new List<GameObject>();
         private bool _isRendering = false;
@@ -45,21 +45,11 @@ namespace Game.Bag.Controller
         #endregion
 
         #region Init Flow
-        public async Task InitializeAsync()
-        {
-            // 1) 读取 JSON
-            var itemsRoot = await LoadItemsAsync();
-            LoadSnapshot();
-
-            // 2) 建索引与校验
-            _itemDatabase.BuildIndex(itemsRoot?.items);
-            ValidateSnapshot();
-
-            // 3) 渲染
-            await RenderAsync();
-        }
-
-        private async Task<ItemDatabase.Data> LoadItemsAsync()
+        /// <summary>
+        /// 异步读取 items.json 并反序列化。
+        /// </summary>
+        /// <returns></returns>
+        private async Task<ItemDatabase> LoadItemDataAsync()
         {
             try
             {
@@ -71,8 +61,8 @@ namespace Game.Bag.Controller
                 }
 
                 var json = await ReadAllTextAsync(path);
-                var itemData = JsonUtility.FromJson<ItemDatabase.Data>(json);
-                return itemData;
+                var itemsDataBase = JsonUtility.FromJson<ItemDatabase>(json);
+                return itemsDataBase;
             }
             catch (Exception ex)
             {
@@ -81,7 +71,7 @@ namespace Game.Bag.Controller
             }
         }
 
-        private void LoadSnapshot()
+        private async Task LoadBagDataBaseAsync()
         {
             try
             {
@@ -89,46 +79,50 @@ namespace Game.Bag.Controller
                 if (!File.Exists(path))
                 {
                     Debug.LogWarning($"BagController: bag.json not found at {path}, using defaults.");
-                    _bgData = new BagData();
+                    _bagDataBase = new BagDatabase();
                     return;
                 }
 
-                var json = File.ReadAllText(path);
-                _bgData = JsonUtility.FromJson<BagData>(json);
-                if (_bgData == null)
-                {
-                    _bgData = new BagData();
-                }
-                // 读取后按 index 归位
+                var json = await ReadAllTextAsync(path);
+                _bagDataBase = JsonUtility.FromJson<BagDatabase>(json) ?? new BagDatabase();
                 NormalizeItemsByIndex();
             }
             catch (Exception ex)
             {
-                Debug.LogError($"LoadSnapshot error: {ex}");
-                _bgData = new BagData();
+                Debug.LogError($"LoadBagDataBaseAsync error: {ex}");
+                _bagDataBase = new BagDatabase();
             }
         }
 
-        private void ValidateSnapshot()
+        public async Task InitializeAsync()
         {
-            if (_bgData == null)
+            await LoadBagDataBaseAsync();
+            _itemDatabase = await LoadItemDataAsync();
+            _itemDatabase?.BuildIndex();
+            ValidateBagDataBase();
+            await RenderAsync();
+        }
+
+        private void ValidateBagDataBase()
+        {
+            if (_bagDataBase == null)
             {
-                _bgData = new BagData();
+                _bagDataBase = new BagDatabase();
             }
 
-            _bgData.grid.rows = Math.Max(1, _bgData.grid.rows);
-            _bgData.grid.columns = Math.Max(1, _bgData.grid.columns);
+            _bagDataBase.grid.rows = Math.Max(1, _bagDataBase.grid.rows);
+            _bagDataBase.grid.columns = Math.Max(1, _bagDataBase.grid.columns);
 
-            int capacity = _bgData.grid.rows * _bgData.grid.columns;
+            int capacity = _bagDataBase.grid.rows * _bagDataBase.grid.columns;
 
             // 固定长度：用 null 填充到容量长度，便于按 index 操作
-            while (_bgData.items.Count < capacity) _bgData.items.Add(null);
-            if (_bgData.items.Count > capacity) _bgData.items.RemoveRange(capacity, _bgData.items.Count - capacity);
+            while (_bagDataBase.items.Count < capacity) _bagDataBase.items.Add(null);
+            if (_bagDataBase.items.Count > capacity) _bagDataBase.items.RemoveRange(capacity, _bagDataBase.items.Count - capacity);
 
             // 数量与叠堆校验（跳过空位）
-            for (int i = 0; i < _bgData.items.Count; i++)
+            for (int i = 0; i < _bagDataBase.items.Count; i++)
             {
-                var bi = _bgData.items[i];
+                var bi = _bagDataBase.items[i];
                 if (bi == null) continue;
                 // 确保索引与位置一致
                 bi.index = i;
@@ -155,12 +149,12 @@ namespace Game.Bag.Controller
         /// </summary>
         private void NormalizeItemsByIndex()
         {
-            if (_bgData.items == null) return;
-            int capacity = Math.Max(1, _bgData.grid?.rows ?? 1) * Math.Max(1, _bgData.grid?.columns ?? 1);
+            if (_bagDataBase.items == null) return;
+            int capacity = Math.Max(1, _bagDataBase.grid?.rows ?? 1) * Math.Max(1, _bagDataBase.grid?.columns ?? 1);
             var arranged = new List<BagItem>(capacity);
             for (int i = 0; i < capacity; i++) arranged.Add(null);
 
-            foreach (var bi in _bgData.items)
+            foreach (var bi in _bagDataBase.items)
             {
                 if (bi == null) continue;
                 if (bi.index < 0 || bi.index >= capacity)
@@ -176,7 +170,7 @@ namespace Game.Bag.Controller
                 arranged[bi.index] = bi;
             }
 
-            _bgData.items = arranged;
+            _bagDataBase.items = arranged;
         }
 
         private async Task RenderAsync()
@@ -184,14 +178,14 @@ namespace Game.Bag.Controller
             if (_isRendering) return;
             _isRendering = true;
             ClearSlots();
-            int capacity = _bgData.grid.rows * _bgData.grid.columns;
+            int capacity = _bagDataBase.grid.rows * _bagDataBase.grid.columns;
             EnsureBackgroundCount(capacity);
             EnsureSlotCount(capacity);
 
             for (int i = 0; i < capacity; i++)
             {
                 var slot = _slots[i];
-                BagItem bi = (i < _bgData.items.Count) ? _bgData.items[i] : null;
+                BagItem bi = (i < _bagDataBase.items.Count) ? _bagDataBase.items[i] : null;
                 if (bi != null)
                 {
                     var iconHandle = await LoadIconHandleAsync(bi.itemId);
@@ -332,10 +326,10 @@ namespace Game.Bag.Controller
         {
             try
             {
-                var itemsRoot = await LoadItemsAsync();
-                LoadSnapshot();
-                _itemDatabase.BuildIndex(itemsRoot?.items);
-                ValidateSnapshot();
+                await LoadBagDataBaseAsync();
+                _itemDatabase = await LoadItemDataAsync();
+                _itemDatabase.BuildIndex();
+                ValidateBagDataBase();
                 await RenderAsync();
             }
             catch (Exception ex)
@@ -351,7 +345,7 @@ namespace Game.Bag.Controller
         {
             try
             {
-                ValidateSnapshot();
+                ValidateBagDataBase();
                 await RenderAsync();
             }
             catch (Exception ex)
@@ -365,8 +359,8 @@ namespace Game.Bag.Controller
         /// </summary>
         public void SetGridSize(int rows, int columns)
         {
-            _bgData.grid.rows = Math.Max(1, rows);
-            _bgData.grid.columns = Math.Max(1, columns);
+            _bagDataBase.grid.rows = Math.Max(1, rows);
+            _bagDataBase.grid.columns = Math.Max(1, columns);
         }
 
         /// <summary>
@@ -377,10 +371,10 @@ namespace Game.Bag.Controller
             if (string.IsNullOrEmpty(itemId)) return false;
             if (quantity < 1) quantity = 1;
 
-            int capacity = Math.Max(1, _bgData.grid.rows) * Math.Max(1, _bgData.grid.columns);
-            if (_bgData.items == null)
+            int capacity = Math.Max(1, _bagDataBase.grid.rows) * Math.Max(1, _bagDataBase.grid.columns);
+            if (_bagDataBase.items == null)
             {
-                _bgData.items = new List<BagItem>();
+                _bagDataBase.items = new List<BagItem>();
             }
 
             // 获取该道具的最大叠堆
@@ -394,9 +388,9 @@ namespace Game.Bag.Controller
             int remaining = quantity;
 
             // 1) 优先堆叠到已有同类未满堆的条目
-            for (int i = 0; i < _bgData.items.Count && remaining > 0; i++)
+            for (int i = 0; i < _bagDataBase.items.Count && remaining > 0; i++)
             {
-                var entry = _bgData.items[i];
+                var entry = _bagDataBase.items[i];
                 if (entry == null || !string.Equals(entry.itemId, itemId, StringComparison.Ordinal))
                     continue;
 
@@ -413,14 +407,14 @@ namespace Game.Bag.Controller
             // 2) 若仍有剩余，尝试创建新堆（受容量限制）
             while (remaining > 0)
             {
-                if (_bgData.items.Count >= capacity)
+                if (_bagDataBase.items.Count >= capacity)
                 {
                     Debug.LogWarning($"BagController: capacity full, cannot add remaining={remaining} of '{itemId}'.");
                     break;
                 }
 
                 int toAdd = Mathf.Min(maxStack, remaining);
-                _bgData.items.Add(new BagItem { itemId = itemId, quantity = toAdd });
+                _bagDataBase.items.Add(new BagItem { itemId = itemId, quantity = toAdd });
                 remaining -= toAdd;
                 changed = true;
             }
@@ -433,11 +427,11 @@ namespace Game.Bag.Controller
         /// </summary>
         public bool TrySetItemQuantityAt(int index, int quantity)
         {
-            if (_bgData.items == null) return false;
-            if (index < 0 || index >= _bgData.items.Count) return false;
+            if (_bagDataBase.items == null) return false;
+            if (index < 0 || index >= _bagDataBase.items.Count) return false;
             if (quantity < 1) quantity = 1;
 
-            var bi = _bgData.items[index];
+            var bi = _bagDataBase.items[index];
             if (bi == null) return false;
             bi.quantity = quantity;
             return true;
@@ -448,9 +442,9 @@ namespace Game.Bag.Controller
         /// </summary>
         public bool TryRemoveItemAt(int index)
         {
-            if (_bgData.items == null) return false;
-            if (index < 0 || index >= _bgData.items.Count) return false;
-            _bgData.items.RemoveAt(index);
+            if (_bagDataBase.items == null) return false;
+            if (index < 0 || index >= _bagDataBase.items.Count) return false;
+            _bagDataBase.items.RemoveAt(index);
             return true;
         }
 
@@ -459,7 +453,7 @@ namespace Game.Bag.Controller
         /// </summary>
         public void ClearAllItems()
         {
-            _bgData.items?.Clear();
+            _bagDataBase.items?.Clear();
         }
 
         /// <summary>
@@ -467,9 +461,9 @@ namespace Game.Bag.Controller
         /// </summary>
         public bool HasItemAt(int index)
         {
-            if (_bgData.items == null) return false;
-            if (index < 0 || index >= _bgData.items.Count) return false;
-            return _bgData.items[index] != null;
+            if (_bagDataBase.items == null) return false;
+            if (index < 0 || index >= _bagDataBase.items.Count) return false;
+            return _bagDataBase.items[index] != null;
         }
 
         /// <summary>
@@ -478,9 +472,9 @@ namespace Game.Bag.Controller
         /// </summary>
         public void TrySwapSlots(int indexA, int indexB)
         {
-            if (_bgData.items == null) return;
+            if (_bagDataBase.items == null) return;
             if (indexA == indexB) return;
-            int capacity = Math.Max(1, _bgData.grid.rows) * Math.Max(1, _bgData.grid.columns);
+            int capacity = Math.Max(1, _bagDataBase.grid.rows) * Math.Max(1, _bagDataBase.grid.columns);
             if (indexA < 0 || indexA >= capacity || indexB < 0 || indexB >= capacity)
             {
                 Debug.LogWarning($"BagController: swap out of capacity range A={indexA}, B={indexB}, capacity={capacity}");
@@ -488,17 +482,17 @@ namespace Game.Bag.Controller
             }
 
             // 确保列表长度与容量一致（不足的填充空位，避免越界）
-            while (_bgData.items.Count < capacity)
+            while (_bagDataBase.items.Count < capacity)
             {
-                _bgData.items.Add(null);
+                _bagDataBase.items.Add(null);
             }
 
-            var tmp = _bgData.items[indexA];
-            _bgData.items[indexA] = _bgData.items[indexB];
-            _bgData.items[indexB] = tmp;
+            var tmp = _bagDataBase.items[indexA];
+            _bagDataBase.items[indexA] = _bagDataBase.items[indexB];
+            _bagDataBase.items[indexB] = tmp;
             // 同步索引
-            if (_bgData.items[indexA] != null) _bgData.items[indexA].index = indexA;
-            if (_bgData.items[indexB] != null) _bgData.items[indexB].index = indexB;
+            if (_bagDataBase.items[indexA] != null) _bagDataBase.items[indexA].index = indexA;
+            if (_bagDataBase.items[indexB] != null) _bagDataBase.items[indexB].index = indexB;
 
             RefreshView();
         }
@@ -511,14 +505,14 @@ namespace Game.Bag.Controller
             try
             {
                 // 写出时仅输出非空项（更紧凑）
-                var export = new BagData
+                var export = new BagDatabase
                 {
-                    grid = _bgData.grid,
+                    grid = _bagDataBase.grid,
                     items = new List<BagItem>()
                 };
-                for (int i = 0; i < _bgData.items.Count; i++)
+                for (int i = 0; i < _bagDataBase.items.Count; i++)
                 {
-                    var bi = _bgData.items[i];
+                    var bi = _bagDataBase.items[i];
                     if (bi == null) continue;
                     bi.index = i; // 确保 index 一致
                     export.items.Add(bi);

@@ -9,24 +9,20 @@ namespace Game.Bag.Model
     [Serializable]
     public class ItemDatabase
     {
-        [Serializable]
-        public class Data
-        {
-            public List<ItemData> items = new List<ItemData>();
-        }
+        public List<ItemData> items = new List<ItemData>();
 
-        public Dictionary<string, ItemData> map = new Dictionary<string, ItemData>();
+        private Dictionary<string, ItemData> map = new Dictionary<string, ItemData>();
 
-        public void BuildIndex(IEnumerable<ItemData> list)
+        public void BuildIndex()
         {
             map.Clear();
-            if (list == null) return;
-            foreach (var it in list)
+            if (items == null) return;
+            foreach (var item in items)
             {
-                if (string.IsNullOrEmpty(it?.itemId)) continue;
-                if (!map.ContainsKey(it.itemId))
+                if (string.IsNullOrEmpty(item?.itemId)) continue;
+                if (!map.ContainsKey(item.itemId))
                 {
-                    map.Add(it.itemId, it);
+                    map.Add(item.itemId, item);
                 }
             }
         }
