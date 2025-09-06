@@ -13,10 +13,10 @@ namespace Game.Bag.Model
 
         private Dictionary<string, ItemData> map = new Dictionary<string, ItemData>();
 
-        public void BuildIndex()
+        public ItemDatabase BuildIndex()
         {
             map.Clear();
-            if (items == null) return;
+            if (items == null) return this;
             foreach (var item in items)
             {
                 if (string.IsNullOrEmpty(item?.itemId)) continue;
@@ -25,6 +25,8 @@ namespace Game.Bag.Model
                     map.Add(item.itemId, item);
                 }
             }
+
+            return this;
         }
 
         public bool TryGet(string itemId, out ItemData data)
