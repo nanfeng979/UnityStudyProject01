@@ -15,15 +15,16 @@ namespace Game.Bag.Controller
     /// </summary>
     public partial class BagController : MonoBehaviour
     {
-        [Header("View")]
+        [Header("视图")]
+        [Tooltip("背包视图（包含网格、槽位与背景格子容器）")]
         public BagView view;
 
-        [Header("Config (StreamingAssets)")]
-        public string itemsJsonPath = "Bag/items.json";
-        public string bagJsonPath = "Bag/bag.json";
+        [Header("配置（StreamingAssets）")]
+        [Tooltip("StreamingAssets 下物品表 JSON 相对路径")] public string itemsJsonPath = "Bag/items.json";
+        [Tooltip("StreamingAssets 下背包快照 JSON 相对路径")] public string bagJsonPath = "Bag/bag.json";
 
-        [Header("Placeholders (Addressables Key)")]
-        public string placeholderIconAddress = "Bag/Placeholders/unknown";
+        [Header("占位图（Addressables Key）")]
+        [Tooltip("当找不到道具图标时使用的 Addressables 资源键")] public string placeholderIconAddress = "Bag/Placeholders/unknown";
 
         private ItemDatabase _itemDatabase = new ItemDatabase();
         private BagDatabase _bagDatabase = new BagDatabase();
@@ -36,7 +37,7 @@ namespace Game.Bag.Controller
         {
             if (view == null)
             {
-                Debug.LogError("BagController: view is not assigned.");
+                Debug.LogError("BagController：未绑定 view。");
                 return;
             }
 
@@ -56,7 +57,7 @@ namespace Game.Bag.Controller
                 var path = Path.Combine(Application.streamingAssetsPath, itemsJsonPath);
                 if (!File.Exists(path))
                 {
-                    Debug.LogWarning($"BagController: items.json not found at {path}");
+                    Debug.LogWarning($"BagController：未找到 items.json：{path}");
                     return null;
                 }
 
@@ -66,7 +67,7 @@ namespace Game.Bag.Controller
             }
             catch (Exception ex)
             {
-                Debug.LogError($"LoadItemsAsync error: {ex}");
+                Debug.LogError($"LoadItemDataAsync 错误：{ex}");
                 return null;
             }
         }
@@ -80,7 +81,7 @@ namespace Game.Bag.Controller
                 var path = Path.Combine(Application.streamingAssetsPath, bagJsonPath);
                 if (!File.Exists(path))
                 {
-                    Debug.LogWarning($"BagController: bag.json not found at {path}, using defaults.");
+                    Debug.LogWarning($"BagController：未找到 bag.json：{path}，使用默认值。");
                     return bagDataBase;
                 }
 
@@ -91,7 +92,7 @@ namespace Game.Bag.Controller
             }
             catch (Exception ex)
             {
-                Debug.LogError($"LoadBagDataBaseAsync error: {ex}");
+                Debug.LogError($"LoadBagDataBaseAsync 错误：{ex}");
                 bagDataBase = new BagDatabase();
                 return bagDataBase;
             }
@@ -143,13 +144,13 @@ namespace Game.Bag.Controller
                     int maxStack = Math.Max(1, data.maxStack <= 0 ? 99 : data.maxStack);
                     if (bi.quantity > maxStack)
                     {
-                        Debug.LogWarning($"BagController: quantity {bi.quantity} > maxStack {maxStack} for {bi.itemId}, clamped.");
+                        Debug.LogWarning($"BagController：道具 {bi.itemId} 数量 {bi.quantity} 超过最大叠堆 {maxStack}，已限制。");
                         bi.quantity = maxStack;
                     }
                 }
                 else if (!string.IsNullOrEmpty(bi.itemId))
                 {
-                    Debug.LogWarning($"BagController: unknown itemId '{bi.itemId}', will render placeholder.");
+                    Debug.LogWarning($"BagController：未知 itemId '{bi.itemId}'，将渲染占位图。");
                 }
 
                 if ((i & 31) == 0) await Task.Yield();
@@ -171,12 +172,12 @@ namespace Game.Bag.Controller
                 if (bagItem == null) continue;
                 if (bagItem.index < 0 || bagItem.index >= capacity)
                 {
-                    Debug.LogWarning($"NormalizeItemsByIndex: item '{bagItem.itemId}' index {bagItem.index} out of capacity {capacity}, dropped.");
+                    Debug.LogWarning($"NormalizeItemsByIndex：道具 '{bagItem.itemId}' 的索引 {bagItem.index} 超出容量 {capacity}，已丢弃。");
                     continue;
                 }
                 if (bagItemsArranged[bagItem.index] != null)
                 {
-                    Debug.LogWarning($"NormalizeItemsByIndex: duplicate index {bagItem.index}, keeping first and dropping later item '{bagItem.itemId}'.");
+                    Debug.LogWarning($"NormalizeItemsByIndex：检测到重复索引 {bagItem.index}，保留第一个，丢弃后来的道具 '{bagItem.itemId}'。");
                     continue;
                 }
                 bagItemsArranged[bagItem.index] = bagItem;
@@ -228,7 +229,7 @@ namespace Game.Bag.Controller
         {
             if (view == null || view.slotPrefab == null || view.slotsRoot == null)
             {
-                Debug.LogError("BagController: view/slotPrefab/slotsRoot not assigned.");
+                Debug.LogError("BagController：view/slotPrefab/slotsRoot 未绑定。");
                 return;
             }
 
@@ -295,7 +296,7 @@ namespace Game.Bag.Controller
             }
             else
             {
-                Debug.LogWarning($"BagController: failed to load icon at '{address}', using placeholder.");
+                Debug.LogWarning($"BagController：加载图标失败：'{address}'，将使用占位图。");
                 if (!string.IsNullOrEmpty(placeholderIconAddress))
                 {
                     var ph = Addressables.LoadAssetAsync<Sprite>(placeholderIconAddress);

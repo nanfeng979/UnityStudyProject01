@@ -6,17 +6,21 @@ using Game.Bag.Controller;
 namespace Game.Bag.View
 {
     /// <summary>
-    /// 单个格子显示：图标与数量文本。背景由 BagView 统一渲染。
-    /// 支持拖拽交换：View -> Controller -> Model -> Controller -> View。
+    /// 单个格子的显示：图标与数量文本（背景由 BagView 统一渲染）。
+    /// 支持拖拽交换：视图 -> 控制器 -> 模型 -> 控制器 -> 视图。
     /// </summary>
     public class BagSlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
     {
-        [Header("Visuals")]
+        [Header("显示")]
+        [Tooltip("道具图标 Image")]
         public Image icon;
+        [Tooltip("数量文本（数量<=1 时隐藏）")]
         public Text countText;
 
-        [Header("Runtime Bindings")]
+        [Header("运行时绑定")]
+        [Tooltip("该格子在网格中的序号（行优先）")]
         public int slotIndex;                           // 该格子在网格中的序号（行优先）
+        [Tooltip("背包控制器引用（由控制器在实例化时绑定）")]
         public BagController controller;                // 控制器引用
 
         private CanvasGroup _canvasGroup;               // 拖拽时禁用射线阻挡
@@ -38,7 +42,7 @@ namespace Game.Bag.View
             controller = ctrl;
         }
 
-        #region Drag & Drop
+        #region 拖拽与放置
         private void Awake()
         {
             _canvasGroup = GetComponent<CanvasGroup>();

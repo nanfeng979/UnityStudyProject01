@@ -14,7 +14,7 @@ namespace Game.Bag.Controller
         #region Public API (Testing)
         /// <summary>
         /// 重新从 JSON 读取并刷新视图。
-        /// 适合在改动 StreamingAssets 后进行一次整体刷新。
+        /// 适合在修改 StreamingAssets 后进行一次完整刷新。
         /// </summary>
         public async void ReloadFromJsonAndRefresh()
         {
@@ -24,7 +24,7 @@ namespace Game.Bag.Controller
             }
             catch (Exception ex)
             {
-                Debug.LogError($"ReloadFromJsonAndRefresh error: {ex}");
+                Debug.LogError($"ReloadFromJsonAndRefresh 错误：{ex}");
             }
         }
 
@@ -40,7 +40,7 @@ namespace Game.Bag.Controller
             }
             catch (Exception ex)
             {
-                Debug.LogError($"RefreshView error: {ex}");
+                Debug.LogError($"RefreshView 错误：{ex}");
             }
         }
 
@@ -99,7 +99,7 @@ namespace Game.Bag.Controller
             {
                 if (_bagDatabase.items.Count >= capacity)
                 {
-                    Debug.LogWarning($"BagController: capacity full, cannot add remaining={remaining} of '{itemId}'.");
+                    Debug.LogWarning($"BagController：容量已满，无法继续添加，剩余={remaining}，itemId='{itemId}'。");
                     break;
                 }
 
@@ -167,7 +167,7 @@ namespace Game.Bag.Controller
             int capacity = Math.Max(1, _bagDatabase.grid.rows) * Math.Max(1, _bagDatabase.grid.columns);
             if (indexA < 0 || indexA >= capacity || indexB < 0 || indexB >= capacity)
             {
-                Debug.LogWarning($"BagController: swap out of capacity range A={indexA}, B={indexB}, capacity={capacity}");
+                Debug.LogWarning($"BagController：交换索引越界 A={indexA}, B={indexB}, capacity={capacity}");
                 return;
             }
 
@@ -211,11 +211,11 @@ namespace Game.Bag.Controller
                 var json = JsonUtility.ToJson(export, true);
                 var path = Path.Combine(Application.streamingAssetsPath, bagJsonPath);
                 File.WriteAllText(path, json);
-                Debug.Log($"BagController: snapshot saved to {path}");
+                Debug.Log($"BagController：快照已保存到 {path}");
             }
             catch (Exception ex)
             {
-                Debug.LogError($"SaveSnapshotToJson error: {ex}");
+                Debug.LogError($"SaveSnapshotToJson 错误：{ex}");
             }
         }
         #endregion
