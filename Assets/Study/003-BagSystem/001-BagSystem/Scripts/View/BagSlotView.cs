@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Game.Bag.Controller;
+using Game.Bag.View;
 
 namespace Game.Bag.View
 {
@@ -9,7 +10,7 @@ namespace Game.Bag.View
     /// 单个格子的显示：图标与数量文本（背景由 BagView 统一渲染）。
     /// 支持拖拽交换：视图 -> 控制器 -> 模型 -> 控制器 -> 视图。
     /// </summary>
-    public class BagSlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+    public class BagSlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler, IPointerEnterHandler, IPointerExitHandler
     {
         [Header("显示")]
         [Tooltip("道具图标 Image")]
@@ -25,6 +26,7 @@ namespace Game.Bag.View
 
         private CanvasGroup _canvasGroup;               // 拖拽时禁用射线阻挡
         private Image _raycastCatcher;                  // 透明射线接收器（保证空格可接收 OnDrop）
+        private bool _pointerInside;
 
         public void SetCount(int quantity)
         {
@@ -69,6 +71,9 @@ namespace Game.Bag.View
 
             _canvasGroup.blocksRaycasts = false; // 让下层目标能接收到 OnDrop
             _canvasGroup.alpha = 0.7f;
+            Debug.Log($"开始拖拽格子 {slotIndex}");
+            // 拖拽开始立即隐藏 Tooltip
+            TooltipController.Instance?.Hide();
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -80,6 +85,7 @@ namespace Game.Bag.View
         {
             _canvasGroup.blocksRaycasts = true;
             _canvasGroup.alpha = 1f;
+            // 拖拽结束时不自动显示 Tooltip，等待重新进入
         }
 
         public void OnDrop(PointerEventData eventData)
@@ -96,5 +102,37 @@ namespace Game.Bag.View
             controller.TrySwapSlots(sourceSlot.slotIndex, slotIndex);
         }
         #endregion
+
+        #region Tooltip 触发
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            _pointerInside = true;
+            if (controller == null) return;
+            if (!controller.HasItemAt(slotIndex)) return; // 空物品不显示
+            var tooltip = TooltipController.Instance;
+            if (tooltip == null) return;
+            tooltip.SetBoundary(controller.GetSlotsBoundary());
+            string name = controller.GetDisplayNameAtIndex(slotIndex);
+            tooltip.ShowWithDelay(name);
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            _pointerInside = false;
+            Debug.Log("鼠标移出格子，隐藏悬浮提示");
+            TooltipController.Instance?.Hide();
+        }
+
+        private void OnDisable()
+        {
+            if (_pointerInside)
+            {
+                Debug.Log("格子被禁用，隐藏悬浮提示");
+                TooltipController.Instance?.Hide();
+                _pointerInside = false;
+            }
+        }
+        #endregion
+
     }
 }

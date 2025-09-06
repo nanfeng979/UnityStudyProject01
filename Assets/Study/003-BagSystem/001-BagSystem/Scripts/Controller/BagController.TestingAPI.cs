@@ -103,8 +103,9 @@ namespace Game.Bag.Controller
                     break;
                 }
 
-                int toAdd = Mathf.Min(maxStack, remaining);
-                _bagDatabase.items.Add(new BagItem { itemId = itemId, quantity = toAdd });
+                    int toAdd = Mathf.Min(maxStack, remaining);
+                    var bi = new BagItem { itemId = itemId, quantity = toAdd };
+                    _bagDatabase.items.Add(bi);
                 remaining -= toAdd;
                 changed = true;
             }

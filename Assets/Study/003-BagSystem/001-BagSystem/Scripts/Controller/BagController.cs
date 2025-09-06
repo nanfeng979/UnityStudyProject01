@@ -133,7 +133,7 @@ namespace Game.Bag.Controller
             // 数量与叠堆校验（跳过空位）
             for (int i = 0; i < bagDatabase.items.Count; i++)
             {
-                var bi = bagDatabase.items[i];
+                BagItem bi = bagDatabase.items[i];
                 if (bi == null) continue;
                 // 确保索引与位置一致
                 bi.index = i;
@@ -318,6 +318,32 @@ namespace Game.Bag.Controller
             }
             slot.SetCount(quantity);
         }
+
+        #region 公共辅助（供视图调用）
+        /// <summary>
+        /// 返回槽位边界（SlotsRoot 的父 RectTransform）。
+        /// </summary>
+        public RectTransform GetSlotsBoundary()
+        {
+            return view != null && view.slotsRoot != null ? view.slotsRoot.parent as RectTransform : null;
+        }
+
+        /// <summary>
+        /// 获取指定索引的展示名（来自静态表 ItemData；无表则回退 itemId）。
+        /// </summary>
+        public string GetDisplayNameAtIndex(int index)
+        {
+            if (_bagDatabase == null || _bagDatabase.items == null) return null;
+            if (index < 0 || index >= _bagDatabase.items.Count) return null;
+            var bi = _bagDatabase.items[index];
+            if (bi == null) return null;
+            if (_itemDatabase != null && _itemDatabase.TryGet(bi.itemId, out var data) && data != null)
+            {
+                return data.displayName;
+            }
+            return bi.itemId;
+        }
+        #endregion
 
         private static async Task<string> ReadAllTextAsync(string path)
         {
