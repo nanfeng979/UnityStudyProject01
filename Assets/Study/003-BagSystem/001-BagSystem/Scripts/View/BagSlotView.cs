@@ -71,7 +71,6 @@ namespace Game.Bag.View
 
             _canvasGroup.blocksRaycasts = false; // 让下层目标能接收到 OnDrop
             _canvasGroup.alpha = 0.7f;
-            Debug.Log($"开始拖拽格子 {slotIndex}");
             // 拖拽开始立即隐藏 Tooltip
             TooltipController.Instance?.Hide();
         }
@@ -119,7 +118,6 @@ namespace Game.Bag.View
         public void OnPointerExit(PointerEventData eventData)
         {
             _pointerInside = false;
-            Debug.Log("鼠标移出格子，隐藏悬浮提示");
             TooltipController.Instance?.Hide();
         }
 
@@ -127,7 +125,6 @@ namespace Game.Bag.View
         {
             if (_pointerInside)
             {
-                Debug.Log("格子被禁用，隐藏悬浮提示");
                 TooltipController.Instance?.Hide();
                 _pointerInside = false;
             }

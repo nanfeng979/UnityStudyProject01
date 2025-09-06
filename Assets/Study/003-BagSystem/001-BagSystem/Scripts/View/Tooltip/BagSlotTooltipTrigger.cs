@@ -29,7 +29,6 @@ namespace Game.Bag.View
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            Debug.Log("鼠标移出，隐藏悬浮提示");
             TooltipController.Instance?.Hide(); // 无延迟隐藏
         }
 
@@ -40,7 +39,6 @@ namespace Game.Bag.View
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            Debug.Log("拖拽开始，隐藏悬浮提示");
             TooltipController.Instance?.Hide();
         }
     }
