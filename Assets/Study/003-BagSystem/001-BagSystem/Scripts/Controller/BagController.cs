@@ -2,32 +2,32 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using Game.Inventory.Model;
-using Game.Inventory.View;
+using Game.Bag.Model;
+using Game.Bag.View;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace Game.Inventory.Controller
+namespace Game.Bag.Controller
 {
     /// <summary>
     /// 背包控制器：统一管理 Model 与 View，读取 JSON 与 Addressables，并进行绑定渲染。
     /// </summary>
-    public class InventoryController : MonoBehaviour
+    public class BagController : MonoBehaviour
     {
         [Header("View")]
-        public InventoryView view;
+        public BagView view;
 
         [Header("Config (StreamingAssets)")]
-        public string itemsJsonPath = "Inventory/items.json";
-        public string bagJsonPath = "Inventory/bag.json";
+        public string itemsJsonPath = "Bag/items.json";
+        public string bagJsonPath = "Bag/bag.json";
 
         [Header("Placeholders (Addressables Key)")]
-        public string placeholderIconAddress = "Inventory/Placeholders/unknown";
+        public string placeholderIconAddress = "Bag/Placeholders/unknown";
 
         private ItemDatabase _itemDatabase = new ItemDatabase();
-        private InventorySnapshot _snapshot = new InventorySnapshot();
-        private readonly List<InventorySlotView> _slots = new List<InventorySlotView>();
+        private BagData _bgData = new BagData();
+        private readonly List<BagSlotView> _slots = new List<BagSlotView>();
         private readonly List<GameObject> _bgSlots = new List<GameObject>();
         private bool _isRendering = false;
 
@@ -36,7 +36,7 @@ namespace Game.Inventory.Controller
         {
             if (view == null)
             {
-                Debug.LogError("InventoryController: view is not assigned.");
+                Debug.LogError("BagController: view is not assigned.");
                 return;
             }
 
@@ -59,20 +59,20 @@ namespace Game.Inventory.Controller
             await RenderAsync();
         }
 
-        private async Task<ItemDatabase.Root> LoadItemsAsync()
+        private async Task<ItemDatabase.Data> LoadItemsAsync()
         {
             try
             {
                 var path = Path.Combine(Application.streamingAssetsPath, itemsJsonPath);
                 if (!File.Exists(path))
                 {
-                    Debug.LogWarning($"InventoryController: items.json not found at {path}");
+                    Debug.LogWarning($"BagController: items.json not found at {path}");
                     return null;
                 }
 
                 var json = await ReadAllTextAsync(path);
-                var root = JsonUtility.FromJson<ItemDatabase.Root>(json);
-                return root;
+                var itemData = JsonUtility.FromJson<ItemDatabase.Data>(json);
+                return itemData;
             }
             catch (Exception ex)
             {
@@ -88,16 +88,16 @@ namespace Game.Inventory.Controller
                 var path = Path.Combine(Application.streamingAssetsPath, bagJsonPath);
                 if (!File.Exists(path))
                 {
-                    Debug.LogWarning($"InventoryController: bag.json not found at {path}, using defaults.");
-                    _snapshot = new InventorySnapshot();
+                    Debug.LogWarning($"BagController: bag.json not found at {path}, using defaults.");
+                    _bgData = new BagData();
                     return;
                 }
 
                 var json = File.ReadAllText(path);
-                _snapshot = JsonUtility.FromJson<InventorySnapshot>(json);
-                if (_snapshot == null)
+                _bgData = JsonUtility.FromJson<BagData>(json);
+                if (_bgData == null)
                 {
-                    _snapshot = new InventorySnapshot();
+                    _bgData = new BagData();
                 }
                 // 读取后按 index 归位
                 NormalizeItemsByIndex();
@@ -105,39 +105,30 @@ namespace Game.Inventory.Controller
             catch (Exception ex)
             {
                 Debug.LogError($"LoadSnapshot error: {ex}");
-                _snapshot = new InventorySnapshot();
+                _bgData = new BagData();
             }
         }
 
         private void ValidateSnapshot()
         {
-            if (_snapshot == null)
+            if (_bgData == null)
             {
-                _snapshot = new InventorySnapshot();
+                _bgData = new BagData();
             }
 
-            if (_snapshot.grid == null)
-            {
-                _snapshot.grid = new InventorySnapshot.GridSize();
-            }
+            _bgData.grid.rows = Math.Max(1, _bgData.grid.rows);
+            _bgData.grid.columns = Math.Max(1, _bgData.grid.columns);
 
-            _snapshot.grid.rows = Math.Max(1, _snapshot.grid.rows);
-            _snapshot.grid.columns = Math.Max(1, _snapshot.grid.columns);
-
-            int capacity = _snapshot.grid.rows * _snapshot.grid.columns;
-            if (_snapshot.items == null)
-            {
-                _snapshot.items = new List<BagItem>();
-            }
+            int capacity = _bgData.grid.rows * _bgData.grid.columns;
 
             // 固定长度：用 null 填充到容量长度，便于按 index 操作
-            while (_snapshot.items.Count < capacity) _snapshot.items.Add(null);
-            if (_snapshot.items.Count > capacity) _snapshot.items.RemoveRange(capacity, _snapshot.items.Count - capacity);
+            while (_bgData.items.Count < capacity) _bgData.items.Add(null);
+            if (_bgData.items.Count > capacity) _bgData.items.RemoveRange(capacity, _bgData.items.Count - capacity);
 
             // 数量与叠堆校验（跳过空位）
-            for (int i = 0; i < _snapshot.items.Count; i++)
+            for (int i = 0; i < _bgData.items.Count; i++)
             {
-                var bi = _snapshot.items[i];
+                var bi = _bgData.items[i];
                 if (bi == null) continue;
                 // 确保索引与位置一致
                 bi.index = i;
@@ -148,13 +139,13 @@ namespace Game.Inventory.Controller
                     int maxStack = Math.Max(1, data.maxStack <= 0 ? 99 : data.maxStack);
                     if (bi.quantity > maxStack)
                     {
-                        Debug.LogWarning($"InventoryController: quantity {bi.quantity} > maxStack {maxStack} for {bi.itemId}, clamped.");
+                        Debug.LogWarning($"BagController: quantity {bi.quantity} > maxStack {maxStack} for {bi.itemId}, clamped.");
                         bi.quantity = maxStack;
                     }
                 }
                 else if (!string.IsNullOrEmpty(bi.itemId))
                 {
-                    Debug.LogWarning($"InventoryController: unknown itemId '{bi.itemId}', will render placeholder.");
+                    Debug.LogWarning($"BagController: unknown itemId '{bi.itemId}', will render placeholder.");
                 }
             }
         }
@@ -164,12 +155,12 @@ namespace Game.Inventory.Controller
         /// </summary>
         private void NormalizeItemsByIndex()
         {
-            if (_snapshot.items == null) return;
-            int capacity = Math.Max(1, _snapshot.grid?.rows ?? 1) * Math.Max(1, _snapshot.grid?.columns ?? 1);
+            if (_bgData.items == null) return;
+            int capacity = Math.Max(1, _bgData.grid?.rows ?? 1) * Math.Max(1, _bgData.grid?.columns ?? 1);
             var arranged = new List<BagItem>(capacity);
             for (int i = 0; i < capacity; i++) arranged.Add(null);
 
-            foreach (var bi in _snapshot.items)
+            foreach (var bi in _bgData.items)
             {
                 if (bi == null) continue;
                 if (bi.index < 0 || bi.index >= capacity)
@@ -185,7 +176,7 @@ namespace Game.Inventory.Controller
                 arranged[bi.index] = bi;
             }
 
-            _snapshot.items = arranged;
+            _bgData.items = arranged;
         }
 
         private async Task RenderAsync()
@@ -193,14 +184,14 @@ namespace Game.Inventory.Controller
             if (_isRendering) return;
             _isRendering = true;
             ClearSlots();
-            int capacity = _snapshot.grid.rows * _snapshot.grid.columns;
+            int capacity = _bgData.grid.rows * _bgData.grid.columns;
             EnsureBackgroundCount(capacity);
             EnsureSlotCount(capacity);
 
             for (int i = 0; i < capacity; i++)
             {
                 var slot = _slots[i];
-                BagItem bi = (i < _snapshot.items.Count) ? _snapshot.items[i] : null;
+                BagItem bi = (i < _bgData.items.Count) ? _bgData.items[i] : null;
                 if (bi != null)
                 {
                     var iconHandle = await LoadIconHandleAsync(bi.itemId);
@@ -232,7 +223,7 @@ namespace Game.Inventory.Controller
         {
             if (view == null || view.slotPrefab == null || view.slotsRoot == null)
             {
-                Debug.LogError("InventoryController: view/slotPrefab/slotsRoot not assigned.");
+                Debug.LogError("BagController: view/slotPrefab/slotsRoot not assigned.");
                 return;
             }
 
@@ -299,7 +290,7 @@ namespace Game.Inventory.Controller
             }
             else
             {
-                Debug.LogWarning($"InventoryController: failed to load icon at '{address}', using placeholder.");
+                Debug.LogWarning($"BagController: failed to load icon at '{address}', using placeholder.");
                 if (!string.IsNullOrEmpty(placeholderIconAddress))
                 {
                     var ph = Addressables.LoadAssetAsync<Sprite>(placeholderIconAddress);
@@ -311,7 +302,7 @@ namespace Game.Inventory.Controller
             }
         }
 
-        private void ApplySlot(InventorySlotView slot, AsyncOperationHandle<Sprite>? iconHandle, int quantity)
+        private void ApplySlot(BagSlotView slot, AsyncOperationHandle<Sprite>? iconHandle, int quantity)
         {
             if (slot == null) return;
             if (slot.icon != null)
@@ -374,8 +365,8 @@ namespace Game.Inventory.Controller
         /// </summary>
         public void SetGridSize(int rows, int columns)
         {
-            _snapshot.grid.rows = Math.Max(1, rows);
-            _snapshot.grid.columns = Math.Max(1, columns);
+            _bgData.grid.rows = Math.Max(1, rows);
+            _bgData.grid.columns = Math.Max(1, columns);
         }
 
         /// <summary>
@@ -386,10 +377,10 @@ namespace Game.Inventory.Controller
             if (string.IsNullOrEmpty(itemId)) return false;
             if (quantity < 1) quantity = 1;
 
-            int capacity = Math.Max(1, _snapshot.grid.rows) * Math.Max(1, _snapshot.grid.columns);
-            if (_snapshot.items == null)
+            int capacity = Math.Max(1, _bgData.grid.rows) * Math.Max(1, _bgData.grid.columns);
+            if (_bgData.items == null)
             {
-                _snapshot.items = new List<BagItem>();
+                _bgData.items = new List<BagItem>();
             }
 
             // 获取该道具的最大叠堆
@@ -403,9 +394,9 @@ namespace Game.Inventory.Controller
             int remaining = quantity;
 
             // 1) 优先堆叠到已有同类未满堆的条目
-            for (int i = 0; i < _snapshot.items.Count && remaining > 0; i++)
+            for (int i = 0; i < _bgData.items.Count && remaining > 0; i++)
             {
-                var entry = _snapshot.items[i];
+                var entry = _bgData.items[i];
                 if (entry == null || !string.Equals(entry.itemId, itemId, StringComparison.Ordinal))
                     continue;
 
@@ -422,14 +413,14 @@ namespace Game.Inventory.Controller
             // 2) 若仍有剩余，尝试创建新堆（受容量限制）
             while (remaining > 0)
             {
-                if (_snapshot.items.Count >= capacity)
+                if (_bgData.items.Count >= capacity)
                 {
-                    Debug.LogWarning($"InventoryController: capacity full, cannot add remaining={remaining} of '{itemId}'.");
+                    Debug.LogWarning($"BagController: capacity full, cannot add remaining={remaining} of '{itemId}'.");
                     break;
                 }
 
                 int toAdd = Mathf.Min(maxStack, remaining);
-                _snapshot.items.Add(new BagItem { itemId = itemId, quantity = toAdd });
+                _bgData.items.Add(new BagItem { itemId = itemId, quantity = toAdd });
                 remaining -= toAdd;
                 changed = true;
             }
@@ -442,11 +433,11 @@ namespace Game.Inventory.Controller
         /// </summary>
         public bool TrySetItemQuantityAt(int index, int quantity)
         {
-            if (_snapshot.items == null) return false;
-            if (index < 0 || index >= _snapshot.items.Count) return false;
+            if (_bgData.items == null) return false;
+            if (index < 0 || index >= _bgData.items.Count) return false;
             if (quantity < 1) quantity = 1;
 
-            var bi = _snapshot.items[index];
+            var bi = _bgData.items[index];
             if (bi == null) return false;
             bi.quantity = quantity;
             return true;
@@ -457,9 +448,9 @@ namespace Game.Inventory.Controller
         /// </summary>
         public bool TryRemoveItemAt(int index)
         {
-            if (_snapshot.items == null) return false;
-            if (index < 0 || index >= _snapshot.items.Count) return false;
-            _snapshot.items.RemoveAt(index);
+            if (_bgData.items == null) return false;
+            if (index < 0 || index >= _bgData.items.Count) return false;
+            _bgData.items.RemoveAt(index);
             return true;
         }
 
@@ -468,7 +459,7 @@ namespace Game.Inventory.Controller
         /// </summary>
         public void ClearAllItems()
         {
-            _snapshot.items?.Clear();
+            _bgData.items?.Clear();
         }
 
         /// <summary>
@@ -476,9 +467,9 @@ namespace Game.Inventory.Controller
         /// </summary>
         public bool HasItemAt(int index)
         {
-            if (_snapshot.items == null) return false;
-            if (index < 0 || index >= _snapshot.items.Count) return false;
-            return _snapshot.items[index] != null;
+            if (_bgData.items == null) return false;
+            if (index < 0 || index >= _bgData.items.Count) return false;
+            return _bgData.items[index] != null;
         }
 
         /// <summary>
@@ -487,27 +478,27 @@ namespace Game.Inventory.Controller
         /// </summary>
         public void TrySwapSlots(int indexA, int indexB)
         {
-            if (_snapshot.items == null) return;
+            if (_bgData.items == null) return;
             if (indexA == indexB) return;
-            int capacity = Math.Max(1, _snapshot.grid.rows) * Math.Max(1, _snapshot.grid.columns);
+            int capacity = Math.Max(1, _bgData.grid.rows) * Math.Max(1, _bgData.grid.columns);
             if (indexA < 0 || indexA >= capacity || indexB < 0 || indexB >= capacity)
             {
-                Debug.LogWarning($"InventoryController: swap out of capacity range A={indexA}, B={indexB}, capacity={capacity}");
+                Debug.LogWarning($"BagController: swap out of capacity range A={indexA}, B={indexB}, capacity={capacity}");
                 return;
             }
 
             // 确保列表长度与容量一致（不足的填充空位，避免越界）
-            while (_snapshot.items.Count < capacity)
+            while (_bgData.items.Count < capacity)
             {
-                _snapshot.items.Add(null);
+                _bgData.items.Add(null);
             }
 
-            var tmp = _snapshot.items[indexA];
-            _snapshot.items[indexA] = _snapshot.items[indexB];
-            _snapshot.items[indexB] = tmp;
+            var tmp = _bgData.items[indexA];
+            _bgData.items[indexA] = _bgData.items[indexB];
+            _bgData.items[indexB] = tmp;
             // 同步索引
-            if (_snapshot.items[indexA] != null) _snapshot.items[indexA].index = indexA;
-            if (_snapshot.items[indexB] != null) _snapshot.items[indexB].index = indexB;
+            if (_bgData.items[indexA] != null) _bgData.items[indexA].index = indexA;
+            if (_bgData.items[indexB] != null) _bgData.items[indexB].index = indexB;
 
             RefreshView();
         }
@@ -520,14 +511,14 @@ namespace Game.Inventory.Controller
             try
             {
                 // 写出时仅输出非空项（更紧凑）
-                var export = new InventorySnapshot
+                var export = new BagData
                 {
-                    grid = _snapshot.grid,
+                    grid = _bgData.grid,
                     items = new List<BagItem>()
                 };
-                for (int i = 0; i < _snapshot.items.Count; i++)
+                for (int i = 0; i < _bgData.items.Count; i++)
                 {
-                    var bi = _snapshot.items[i];
+                    var bi = _bgData.items[i];
                     if (bi == null) continue;
                     bi.index = i; // 确保 index 一致
                     export.items.Add(bi);
@@ -536,7 +527,7 @@ namespace Game.Inventory.Controller
                 var json = JsonUtility.ToJson(export, true);
                 var path = Path.Combine(Application.streamingAssetsPath, bagJsonPath);
                 File.WriteAllText(path, json);
-                Debug.Log($"InventoryController: snapshot saved to {path}");
+                Debug.Log($"BagController: snapshot saved to {path}");
             }
             catch (Exception ex)
             {

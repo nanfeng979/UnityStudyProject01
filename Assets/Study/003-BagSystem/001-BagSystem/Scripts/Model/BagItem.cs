@@ -1,6 +1,6 @@
 using System;
 
-namespace Game.Inventory.Model
+namespace Game.Bag.Model
 {
     /// <summary>
     /// 背包中的一个条目（itemId + 数量）。

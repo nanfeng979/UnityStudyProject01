@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Game.Inventory.Model
+namespace Game.Bag.Model
 {
     /// <summary>
     /// 道具静态表（items.json）的容器与索引。
@@ -10,7 +10,7 @@ namespace Game.Inventory.Model
     public class ItemDatabase
     {
         [Serializable]
-        public class Root
+        public class Data
         {
             public List<ItemData> items = new List<ItemData>();
         }

@@ -1,15 +1,15 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
-using Game.Inventory.Controller;
+using Game.Bag.Controller;
 
-namespace Game.Inventory.View
+namespace Game.Bag.View
 {
     /// <summary>
-    /// 单个格子显示：图标与数量文本。背景由 InventoryView 统一渲染。
+    /// 单个格子显示：图标与数量文本。背景由 BagView 统一渲染。
     /// 支持拖拽交换：View -> Controller -> Model -> Controller -> View。
     /// </summary>
-    public class InventorySlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+    public class BagSlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
     {
         [Header("Visuals")]
         public Image icon;
@@ -17,7 +17,7 @@ namespace Game.Inventory.View
 
         [Header("Runtime Bindings")]
         public int slotIndex;                         // 该格子在网格中的序号（行优先）
-        public InventoryController controller;        // 控制器引用
+        public BagController controller;        // 控制器引用
 
         private CanvasGroup _canvasGroup;             // 拖拽时禁用射线阻挡
         private Image _raycastCatcher;                // 透明射线接收器（保证空格可接收 OnDrop）
@@ -30,7 +30,7 @@ namespace Game.Inventory.View
             }
         }
 
-        public void Bind(int index, InventoryController ctrl)
+        public void Bind(int index, BagController ctrl)
         {
             slotIndex = index;
             controller = ctrl;
@@ -82,7 +82,7 @@ namespace Game.Inventory.View
             var sourceObj = eventData.pointerDrag;
             if (sourceObj == null) return;
 
-            var sourceSlot = sourceObj.GetComponent<InventorySlotView>();
+            var sourceSlot = sourceObj.GetComponent<BagSlotView>();
             if (sourceSlot == null) return;
 
             if (sourceSlot.slotIndex == slotIndex) return;

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Game.Inventory.Model
+namespace Game.Bag.Model
 {
     /// <summary>
     /// 道具静态数据（来自 items.json）。非 MonoBehaviour，纯数据模型。

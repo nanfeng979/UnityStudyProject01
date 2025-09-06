@@ -1,14 +1,14 @@
 using UnityEngine;
 
-namespace Game.Inventory.Controller
+namespace Game.Bag.Controller
 {
     /// <summary>
     /// 简易测试面板：提供可供 Button 绑定的公开方法，模拟增删改与刷新。
     /// 将本组件挂到一个 GameObject，并把 controller 引用拖拽进来。
     /// </summary>
-    public class InventoryTestPanel : MonoBehaviour
+    public class BagTestPanel : MonoBehaviour
     {
-        public InventoryController controller;
+        public BagController controller;
 
         [Header("Defaults for Testing")]
         public string addItemId = "potion";
